@@ -1938,7 +1938,7 @@ function renderAdminModal() {
           <div class="max-w-xs mx-auto py-12 text-center">
             <div class="w-10 h-10 mx-auto mb-3 rounded-full border-4 border-slate-200 border-t-[#0D2B42] animate-spin"></div>
             <h3 class="text-sm font-bold text-slate-900">Loading Admin Dashboard…</h3>
-            <p class="text-xs text-slate-500 mt-1">Fetching live officer summary and coverage logs.</p>
+            <p class="text-xs text-slate-500 mt-1">Fetching live daily, cumulative, and verified DB metrics.</p>
           </div>
         `;
         return;
@@ -1950,7 +1950,7 @@ function renderAdminModal() {
               <i data-lucide="lock" class="w-5 h-5"></i>
             </div>
             <h3 class="text-base font-bold text-slate-900">Enter Manager PIN</h3>
-            <p class="text-xs text-slate-500 mt-1">Only authorized supervisors can view all-officer totals and audit logs.</p>
+            <p class="text-xs text-slate-500 mt-1">Only authorized supervisors can view all-officer totals and verified DB metrics.</p>
             <input
               id="adminPinGateInput"
               type="password"
@@ -1976,132 +1976,444 @@ function renderAdminModal() {
         return;
       }
 
-      const list = IS_GAS && state.liveAdminSummary
-        ? state.liveAdminSummary.officers.map((o) => ({
-            id: o.officerId, name: o.name, callsToday: o.callsToday, agreed: o.agreed, settings: o.settingsChanged, weeklyDone: o.weeklyDone, eligible: o.eligible, status: o.incentiveStatus,
-          }))
-        : PREVIEW_OFFICERS.map((o) => {
-            const isCurrent = o.id === state.officerId;
-            const target = PREVIEW_REPORT.incentiveTarget;
-            return {
-              id: o.id, name: o.name, callsToday: o.callsToday + (isCurrent ? state.totalCallsToday : 0), agreed: o.agreed, settings: o.settings, weeklyDone: o.weeklyDone, eligible: o.weeklyDone >= target, status: o.weeklyDone >= target ? 'Eligible' : `${target - o.weeklyDone} more`,
-            };
-          });
+      if (!state.adminTab) state.adminTab = 'daily';
+      const tab = state.adminTab;
+      const summary = (IS_GAS && state.liveAdminSummary) ? state.liveAdminSummary : null;
+      const dailyTarget = (summary && summary.dailyTarget) ? summary.dailyTarget : 200;
+      const weeklyTarget = (summary && summary.target) ? summary.target : 300;
+      const officers = summary ? (summary.officers || []) : PREVIEW_OFFICERS.map((o) => ({
+        officerId: o.id,
+        name: o.name,
+        callsToday: o.callsToday,
+        daily: { total: o.callsToday, agreed: o.agreed, settingsChanged: o.settings, notAttended: 0, callBack: 0, notInterested: 0, switchedOff: 0, igBarred: 0, coverageFlags: 0 },
+        cumulative: { total: o.callsToday, agreed: o.agreed, settingsChanged: o.settings, notAttended: 0, callBack: 0, notInterested: 0, switchedOff: 0, igBarred: 0, coverageFlags: 0 },
+        verified: { agreedClaimed: o.agreed, agreedConverted: 0, settingsClaimed: o.settings, settingsConverted: 0, positiveClaimed: o.agreed + o.settings, positiveConverted: o.weeklyDone || 0, stillPending: 0 },
+        eligible: (o.weeklyDone || 0) >= weeklyTarget,
+        incentiveStatus: (o.weeklyDone || 0) >= weeklyTarget ? 'ELIGIBLE' : `${weeklyTarget - (o.weeklyDone || 0)} more`,
+      }));
 
-      const rows = list.map((o) => `
-        <tr class="bg-white ${o.id === state.officerId ? 'bg-sky-50/40' : ''}">
-          <td class="py-2.5 px-3">
-            <div class="font-bold text-slate-900">${escapeHtml(o.name)}</div>
-            <div class="font-mono-num text-[10px] text-slate-500">${escapeHtml(o.id)}</div>
-          </td>
-          <td class="py-2.5 px-3 font-mono-num font-bold text-slate-900">${o.callsToday}<span class="text-slate-400 font-normal"> / 200</span></td>
-          <td class="py-2.5 px-3 font-mono-num text-emerald-700 font-semibold">${o.agreed}</td>
-          <td class="py-2.5 px-3 font-mono-num text-sky-700 font-semibold">${o.settings}</td>
-          <td class="py-2.5 px-3 font-mono-num font-bold text-slate-900">${o.weeklyDone}</td>
-          <td class="py-2.5 px-3 text-right">
-            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap ${o.eligible ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
-              ${escapeHtml(o.status)}
-            </span>
-          </td>
-        </tr>
-      `).join('');
+      const teamDaily = (summary && summary.teamDaily) ? summary.teamDaily : officers.reduce((a, o) => {
+        const d = o.daily || {};
+        a.total += d.total || 0; a.agreed += d.agreed || 0; a.settingsChanged += d.settingsChanged || 0;
+        a.notAttended += d.notAttended || 0; a.callBack += d.callBack || 0; a.notInterested += d.notInterested || 0;
+        a.switchedOff += d.switchedOff || 0; a.igBarred += d.igBarred || 0; a.coverageFlags += d.coverageFlags || 0;
+        return a;
+      }, { total: 0, agreed: 0, settingsChanged: 0, notAttended: 0, callBack: 0, notInterested: 0, switchedOff: 0, igBarred: 0, coverageFlags: 0 });
 
-      const totalCallsAll = list.reduce((sum, o) => sum + o.callsToday, 0);
-      const totalEligible = list.filter((o) => o.eligible).length;
+      const teamCum = (summary && summary.teamCumulative) ? summary.teamCumulative : teamDaily;
+      const vt = (summary && summary.verifiedTotals) ? summary.verifiedTotals : {
+        agreedClaimed: 0, agreedConverted: 0, settingsClaimed: 0, settingsConverted: 0, positiveClaimed: 0, positiveConverted: 0,
+      };
+      const covItems = (summary && summary.coverageSummary && summary.coverageSummary.items) ? summary.coverageSummary.items : [];
+      const covOpen = (summary && summary.coverageSummary) ? summary.coverageSummary.openCount : 0;
+      const categories = (summary && summary.categories) ? summary.categories : [];
+      const days = (summary && summary.days) ? summary.days : [];
+      const activeDbCount = summary ? (summary.activeDbCount || 0) : 16998;
+      const uniqueCalledAll = summary ? (summary.uniqueCalledAll || 0) : teamCum.total;
 
-      body.innerHTML = `
-        <div class="grid grid-cols-3 gap-2.5">
-          <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
-            <div class="font-mono-num text-[10px] font-bold uppercase tracking-wider text-slate-400">Active Officers</div>
-            <div class="font-mono-num text-xl font-bold text-slate-900 mt-0.5">${list.length}</div>
+      const teamTarget = Math.max(officers.length, 1) * dailyTarget;
+      const teamPct = teamTarget ? Math.min(100, Math.round((teamDaily.total / teamTarget) * 100)) : 0;
+      const dailyPos = teamDaily.agreed + teamDaily.settingsChanged;
+      const dailyPosRate = teamDaily.total ? ((dailyPos / teamDaily.total) * 100).toFixed(1) : '0.0';
+      const cumPos = teamCum.agreed + teamCum.settingsChanged;
+      const cumPosRate = teamCum.total ? ((cumPos / teamCum.total) * 100).toFixed(1) : '0.0';
+      const convRate = vt.positiveClaimed ? ((vt.positiveConverted / vt.positiveClaimed) * 100).toFixed(1) : '0.0';
+
+      const tabBtn = (id, label, icon, badge) => {
+        const active = tab === id;
+        return `<button type="button" data-admin-tab="${id}" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap ${
+          active
+            ? 'bg-[#0D2B42] text-white shadow-sm'
+            : 'bg-slate-100 hover:bg-slate-200/80 text-slate-700'
+        }">
+          <i data-lucide="${icon}" class="w-3.5 h-3.5 ${active ? 'text-amber-400' : 'text-slate-500'}"></i>
+          <span>${label}</span>
+          ${badge !== undefined && badge !== null ? `<span class="font-mono-num text-[10px] px-1.5 py-0.5 rounded-full ${active ? 'bg-white/20 text-white' : 'bg-white text-slate-600'}">${badge}</span>` : ''}
+        </button>`;
+      };
+
+      let panelHtml = '';
+
+      if (tab === 'daily') {
+        const dailyRows = officers.map((o) => {
+          const d = o.daily || {};
+          const pct = dailyTarget ? Math.round(((d.total || 0) / dailyTarget) * 100) : 0;
+          const barW = Math.min(100, pct);
+          return `
+            <tr class="bg-white hover:bg-slate-50/80 transition">
+              <td class="py-2.5 px-3 whitespace-nowrap">
+                <div class="font-bold text-slate-900">${escapeHtml(o.name)}</div>
+                <div class="font-mono-num text-[10px] text-slate-500">${escapeHtml(o.officerId)}</div>
+              </td>
+              <td class="py-2.5 px-3 min-w-[130px]">
+                <div class="flex items-center justify-between font-mono-num text-xs mb-1">
+                  <span class="font-bold text-slate-900">${d.total || 0} <span class="text-slate-400 font-normal">/ ${dailyTarget}</span></span>
+                  <span class="font-bold ${pct >= 100 ? 'text-emerald-700' : pct >= 70 ? 'text-amber-700' : 'text-slate-600'}">${pct}%</span>
+                </div>
+                <div class="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                  <div class="h-full rounded-full ${pct >= 100 ? 'bg-emerald-500' : 'bg-[#D97706]'}" style="width:${barW}%"></div>
+                </div>
+              </td>
+              <td class="py-2.5 px-2.5 text-center font-mono-num font-semibold text-emerald-700">${d.agreed || 0}</td>
+              <td class="py-2.5 px-2.5 text-center font-mono-num font-semibold text-sky-700">${d.settingsChanged || 0}</td>
+              <td class="py-2.5 px-2.5 text-center font-mono-num text-amber-700">${d.notAttended || 0}</td>
+              <td class="py-2.5 px-2.5 text-center font-mono-num text-slate-700">${d.callBack || 0}</td>
+              <td class="py-2.5 px-2.5 text-center font-mono-num text-slate-600">${d.notInterested || 0}</td>
+              <td class="py-2.5 px-2.5 text-center font-mono-num text-slate-600">${d.switchedOff || 0}</td>
+              <td class="py-2.5 px-2.5 text-center font-mono-num font-semibold text-orange-700">${d.igBarred || 0}</td>
+              <td class="py-2.5 px-2.5 text-center font-mono-num text-rose-700">${d.coverageFlags || 0}</td>
+            </tr>`;
+        }).join('');
+
+        panelHtml = `
+          <div class="rounded-2xl border border-[#0D2B42]/15 bg-gradient-to-r from-[#0D2B42] to-[#173f5e] text-white p-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <div>
+                <div class="font-mono-num text-[10px] uppercase tracking-widest text-amber-300 font-bold">Live Daily Pace · ${escapeHtml((summary && summary.todayLabel) || 'Today')}</div>
+                <div class="text-xl font-extrabold font-mono-num mt-0.5">${teamDaily.total} <span class="text-sm font-semibold text-slate-300">/ ${teamTarget} team target (${teamPct}%)</span></div>
+              </div>
+              <div class="text-right">
+                <div class="font-mono-num text-[10px] uppercase tracking-wider text-slate-300">Positive Rate Today</div>
+                <div class="font-mono-num text-lg font-extrabold text-emerald-300">${dailyPosRate}% <span class="text-xs font-medium text-slate-200">(${dailyPos} calls)</span></div>
+              </div>
+            </div>
+            <div class="w-full h-2 rounded-full bg-white/15 overflow-hidden">
+              <div class="h-full rounded-full bg-[#D97706] transition-all" style="width:${teamPct}%"></div>
+            </div>
           </div>
-          <div class="rounded-xl border border-sky-200 bg-sky-50/70 p-3">
-            <div class="font-mono-num text-[10px] font-bold uppercase tracking-wider text-sky-700">Calls Today</div>
-            <div class="font-mono-num text-xl font-bold text-sky-800 mt-0.5">${totalCallsAll}</div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+            <div class="rounded-xl border border-slate-200 bg-white p-3">
+              <div class="font-mono-num text-[10px] font-bold uppercase text-slate-400">Calls Today</div>
+              <div class="font-mono-num text-xl font-extrabold text-[#0D2B42] mt-0.5">${teamDaily.total}</div>
+            </div>
+            <div class="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3">
+              <div class="font-mono-num text-[10px] font-bold uppercase text-emerald-700">Agreed</div>
+              <div class="font-mono-num text-xl font-extrabold text-emerald-800 mt-0.5">${teamDaily.agreed}</div>
+            </div>
+            <div class="rounded-xl border border-sky-200 bg-sky-50/70 p-3">
+              <div class="font-mono-num text-[10px] font-bold uppercase text-sky-700">Settings Changed</div>
+              <div class="font-mono-num text-xl font-extrabold text-sky-800 mt-0.5">${teamDaily.settingsChanged}</div>
+            </div>
+            <div class="rounded-xl border border-amber-200 bg-amber-50/70 p-3">
+              <div class="font-mono-num text-[10px] font-bold uppercase text-amber-700">Not Attended</div>
+              <div class="font-mono-num text-xl font-extrabold text-amber-800 mt-0.5">${teamDaily.notAttended}</div>
+            </div>
+            <div class="rounded-xl border border-orange-200 bg-orange-50/70 p-3 col-span-2 sm:col-span-1">
+              <div class="font-mono-num text-[10px] font-bold uppercase text-orange-700">IG Barred</div>
+              <div class="font-mono-num text-xl font-extrabold text-orange-800 mt-0.5">${teamDaily.igBarred}</div>
+            </div>
           </div>
-          <div class="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3">
-            <div class="font-mono-num text-[10px] font-bold uppercase tracking-wider text-emerald-700">Incentive Eligible</div>
-            <div class="font-mono-num text-xl font-bold text-emerald-800 mt-0.5">${totalEligible} / ${list.length}</div>
+
+          <div class="rounded-xl border border-slate-200 overflow-hidden bg-white">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead class="bg-[#0D2B42] text-white font-mono-num text-[9.5px] uppercase tracking-wider">
+                  <tr>
+                    <th class="py-2.5 px-3">Officer</th>
+                    <th class="py-2.5 px-3">Progress</th>
+                    <th class="py-2.5 px-2.5 text-center">Agreed</th>
+                    <th class="py-2.5 px-2.5 text-center">Settings</th>
+                    <th class="py-2.5 px-2.5 text-center">Not Att.</th>
+                    <th class="py-2.5 px-2.5 text-center">Call Back</th>
+                    <th class="py-2.5 px-2.5 text-center">Not Int.</th>
+                    <th class="py-2.5 px-2.5 text-center">Sw. Off</th>
+                    <th class="py-2.5 px-2.5 text-center">IG Barred</th>
+                    <th class="py-2.5 px-2.5 text-center">Coverage</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">${dailyRows}</tbody>
+              </table>
+            </div>
           </div>
-        </div>
-        <div class="rounded-xl border border-slate-200 overflow-hidden">
-          <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse text-xs">
-              <thead class="bg-slate-50 border-b border-slate-200 font-mono-num text-[10px] uppercase tracking-wider text-slate-500">
-                <tr>
-                  <th class="py-2 px-3">Officer</th>
-                  <th class="py-2 px-3">Today</th>
-                  <th class="py-2 px-3">Agreed</th>
-                  <th class="py-2 px-3">Settings</th>
-                  <th class="py-2 px-3">Weekly Done</th>
-                  <th class="py-2 px-3 text-right">Incentive</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-slate-100">${rows}</tbody>
-            </table>
+        `;
+      } else if (tab === 'cumulative') {
+        const cumRows = officers.map((o) => {
+          const c = o.cumulative || {};
+          const oPos = (c.agreed || 0) + (c.settingsChanged || 0);
+          const oRate = c.total ? ((oPos / c.total) * 100).toFixed(1) + '%' : '0.0%';
+          return `
+            <tr class="bg-white hover:bg-slate-50/80 transition">
+              <td class="py-2.5 px-3 whitespace-nowrap">
+                <div class="font-bold text-slate-900">${escapeHtml(o.name)}</div>
+                <div class="font-mono-num text-[10px] text-slate-500">${escapeHtml(o.officerId)}</div>
+              </td>
+              <td class="py-2.5 px-2.5 text-center font-mono-num font-bold text-[#0D2B42]">${c.total || 0}</td>
+              <td class="py-2.5 px-2.5 text-center font-mono-num font-semibold text-emerald-700">${c.agreed || 0}</td>
+              <td class="py-2.5 px-2.5 text-center font-mono-num font-semibold text-sky-700">${c.settingsChanged || 0}</td>
+              <td class="py-2.5 px-2.5 text-center font-mono-num font-bold text-amber-700">${oRate}</td>
+              <td class="py-2.5 px-2.5 text-center font-mono-num text-slate-700">${c.notAttended || 0}</td>
+              <td class="py-2.5 px-2.5 text-center font-mono-num text-slate-700">${c.callBack || 0}</td>
+              <td class="py-2.5 px-2.5 text-center font-mono-num text-slate-600">${c.notInterested || 0}</td>
+              <td class="py-2.5 px-2.5 text-center font-mono-num text-slate-600">${c.switchedOff || 0}</td>
+              <td class="py-2.5 px-2.5 text-center font-mono-num font-semibold text-orange-700">${c.igBarred || 0}</td>
+              <td class="py-2.5 px-2.5 text-center font-mono-num text-rose-700">${c.coverageFlags || 0}</td>
+            </tr>`;
+        }).join('');
+
+        const catRows = categories.map((cat) => `
+          <tr class="bg-white">
+            <td class="py-2 px-3 font-semibold text-slate-800">${escapeHtml(cat.category)}</td>
+            <td class="py-2 px-3 text-center font-mono-num font-bold text-slate-900">${cat.total}</td>
+            <td class="py-2 px-3 text-center font-mono-num text-emerald-700 font-semibold">${cat.agreed}</td>
+            <td class="py-2 px-3 text-center font-mono-num text-sky-700 font-semibold">${cat.settingsChanged}</td>
+            <td class="py-2 px-3 text-center font-mono-num text-orange-700 font-semibold">${cat.igBarred}</td>
+          </tr>`).join('');
+
+        const dayRows = days.slice(0, 14).map((dy) => {
+          const dPos = dy.agreed + dy.settingsChanged;
+          const dRate = dy.total ? ((dPos / dy.total) * 100).toFixed(1) + '%' : '0.0%';
+          return `
+            <tr class="bg-white">
+              <td class="py-2 px-3 font-medium text-slate-800 whitespace-nowrap">${escapeHtml(dy.label)}</td>
+              <td class="py-2 px-3 text-center font-mono-num font-bold text-slate-900">${dy.total}</td>
+              <td class="py-2 px-3 text-center font-mono-num text-emerald-700 font-semibold">${dy.agreed}</td>
+              <td class="py-2 px-3 text-center font-mono-num text-sky-700 font-semibold">${dy.settingsChanged}</td>
+              <td class="py-2 px-3 text-center font-mono-num font-semibold text-amber-700">${dRate}</td>
+              <td class="py-2 px-3 text-center font-mono-num text-orange-700 font-semibold">${dy.igBarred}</td>
+            </tr>`;
+        }).join('');
+
+        panelHtml = `
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div class="rounded-xl border border-slate-200 bg-white p-3">
+              <div class="font-mono-num text-[10px] font-bold uppercase text-slate-400">Active DB Pool</div>
+              <div class="font-mono-num text-xl font-extrabold text-[#0D2B42] mt-0.5">${activeDbCount.toLocaleString()}</div>
+            </div>
+            <div class="rounded-xl border border-sky-200 bg-sky-50/70 p-3">
+              <div class="font-mono-num text-[10px] font-bold uppercase text-sky-700">Unique Called</div>
+              <div class="font-mono-num text-xl font-extrabold text-sky-900 mt-0.5">${uniqueCalledAll.toLocaleString()}</div>
+            </div>
+            <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
+              <div class="font-mono-num text-[10px] font-bold uppercase text-slate-500">Total Logs</div>
+              <div class="font-mono-num text-xl font-extrabold text-slate-900 mt-0.5">${teamCum.total.toLocaleString()}</div>
+            </div>
+            <div class="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3">
+              <div class="font-mono-num text-[10px] font-bold uppercase text-emerald-700">Overall Positive</div>
+              <div class="font-mono-num text-xl font-extrabold text-emerald-800 mt-0.5">${cumPosRate}% <span class="text-xs font-semibold">(${cumPos})</span></div>
+            </div>
           </div>
-        </div>
-        <div class="mt-1">
-          <div class="flex items-center justify-between mb-1.5">
-            <span class="font-mono-num text-[10px] font-bold uppercase tracking-wider text-orange-700">Coverage Issues (Network Team Handoff)</span>
-            <span class="font-mono-num text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-100 text-orange-800">${(IS_GAS && state.liveAdminSummary && state.liveAdminSummary.coverageSummary) ? state.liveAdminSummary.coverageSummary.openCount : 0} Open</span>
+
+          <div class="rounded-xl border border-slate-200 overflow-hidden bg-white">
+            <div class="px-3 py-2 bg-slate-50 border-b border-slate-200 font-mono-num text-[10px] font-bold uppercase tracking-wider text-slate-600">Cumulative Officer Totals (All-Time)</div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead class="bg-[#0D2B42] text-white font-mono-num text-[9.5px] uppercase tracking-wider">
+                  <tr>
+                    <th class="py-2 px-3">Officer</th>
+                    <th class="py-2 px-2.5 text-center">Total</th>
+                    <th class="py-2 px-2.5 text-center">Agreed</th>
+                    <th class="py-2 px-2.5 text-center">Settings</th>
+                    <th class="py-2 px-2.5 text-center">Pos %</th>
+                    <th class="py-2 px-2.5 text-center">Not Att.</th>
+                    <th class="py-2 px-2.5 text-center">Call Back</th>
+                    <th class="py-2 px-2.5 text-center">Not Int.</th>
+                    <th class="py-2 px-2.5 text-center">Sw. Off</th>
+                    <th class="py-2 px-2.5 text-center">IG Barred</th>
+                    <th class="py-2 px-2.5 text-center">Coverage</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">${cumRows}</tbody>
+              </table>
+            </div>
           </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            <div class="rounded-xl border border-slate-200 overflow-hidden bg-white">
+              <div class="px-3 py-2 bg-slate-50 border-b border-slate-200 font-mono-num text-[10px] font-bold uppercase tracking-wider text-slate-600">Category Breakdown</div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-[11px]">
+                  <thead class="bg-slate-100 font-mono-num text-[9.5px] uppercase text-slate-600">
+                    <tr><th class="py-1.5 px-3">Category</th><th class="py-1.5 px-3 text-center">Calls</th><th class="py-1.5 px-3 text-center">Agreed</th><th class="py-1.5 px-3 text-center">Settings</th><th class="py-1.5 px-3 text-center">IG Barred</th></tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100">${catRows || '<tr><td colspan="5" class="p-3 text-slate-400">No data yet.</td></tr>'}</tbody>
+                </table>
+              </div>
+            </div>
+            <div class="rounded-xl border border-slate-200 overflow-hidden bg-white">
+              <div class="px-3 py-2 bg-slate-50 border-b border-slate-200 font-mono-num text-[10px] font-bold uppercase tracking-wider text-slate-600">Day-by-Day Activity</div>
+              <div class="overflow-x-auto max-h-52">
+                <table class="w-full text-left border-collapse text-[11px]">
+                  <thead class="bg-slate-100 font-mono-num text-[9.5px] uppercase text-slate-600">
+                    <tr><th class="py-1.5 px-3">Date</th><th class="py-1.5 px-3 text-center">Calls</th><th class="py-1.5 px-3 text-center">Agreed</th><th class="py-1.5 px-3 text-center">Settings</th><th class="py-1.5 px-3 text-center">Pos %</th><th class="py-1.5 px-3 text-center">IG Barred</th></tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100">${dayRows || '<tr><td colspan="6" class="p-3 text-slate-400">No calls logged yet.</td></tr>'}</tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (tab === 'verified') {
+        const vRows = officers.map((o) => {
+          const v = o.verified || {};
+          const rate = v.positiveClaimed ? ((v.positiveConverted / v.positiveClaimed) * 100).toFixed(1) + '%' : '0.0%';
+          return `
+            <tr class="bg-white">
+              <td class="py-2.5 px-3 whitespace-nowrap">
+                <div class="font-bold text-slate-900">${escapeHtml(o.name)}</div>
+                <div class="font-mono-num text-[10px] text-slate-500">${escapeHtml(o.officerId)}</div>
+              </td>
+              <td class="py-2.5 px-3 text-center font-mono-num">
+                <span class="font-bold text-emerald-700">${v.agreedConverted || 0}</span>
+                <span class="text-slate-400"> / ${v.agreedClaimed || 0}</span>
+              </td>
+              <td class="py-2.5 px-3 text-center font-mono-num">
+                <span class="font-bold text-sky-700">${v.settingsConverted || 0}</span>
+                <span class="text-slate-400"> / ${v.settingsClaimed || 0}</span>
+              </td>
+              <td class="py-2.5 px-3 text-center font-mono-num font-extrabold text-[#0D2B42]">${v.positiveConverted || 0} <span class="text-slate-400 font-normal">/ ${v.positiveClaimed || 0}</span></td>
+              <td class="py-2.5 px-3 text-center font-mono-num text-amber-700 font-bold">${v.stillPending || 0}</td>
+              <td class="py-2.5 px-3 text-center font-mono-num font-bold text-emerald-700">${rate}</td>
+              <td class="py-2.5 px-3 text-right">
+                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap ${o.eligible ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
+                  ${escapeHtml(o.incentiveStatus || '')}
+                </span>
+              </td>
+            </tr>`;
+        }).join('');
+
+        panelHtml = `
+          <div class="rounded-xl border border-amber-200 bg-amber-50/80 p-3 flex items-start gap-2.5 text-xs text-amber-900">
+            <i data-lucide="info" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5"></i>
+            <div>
+              <strong>How Verified DB Conversion works:</strong> After you upload a fresh weekly database dump into the active Sheet tabs, any unique number previously marked <strong>Agreed</strong> or <strong>Settings Changed</strong> that disappears from the new dump counts automatically as <strong>Verified Converted</strong>.
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div class="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3">
+              <div class="font-mono-num text-[10px] font-bold uppercase text-emerald-700">Agreed → Converted</div>
+              <div class="font-mono-num text-xl font-extrabold text-emerald-900 mt-0.5">${vt.agreedConverted} <span class="text-xs font-medium text-emerald-700">/ ${vt.agreedClaimed}</span></div>
+            </div>
+            <div class="rounded-xl border border-sky-200 bg-sky-50/70 p-3">
+              <div class="font-mono-num text-[10px] font-bold uppercase text-sky-700">Settings → Converted</div>
+              <div class="font-mono-num text-xl font-extrabold text-sky-900 mt-0.5">${vt.settingsConverted} <span class="text-xs font-medium text-sky-700">/ ${vt.settingsClaimed}</span></div>
+            </div>
+            <div class="rounded-xl border border-slate-200 bg-white p-3">
+              <div class="font-mono-num text-[10px] font-bold uppercase text-slate-500">Total Verified</div>
+              <div class="font-mono-num text-xl font-extrabold text-[#0D2B42] mt-0.5">${vt.positiveConverted}</div>
+            </div>
+            <div class="rounded-xl border border-amber-200 bg-amber-50/70 p-3">
+              <div class="font-mono-num text-[10px] font-bold uppercase text-amber-700">Conversion Rate</div>
+              <div class="font-mono-num text-xl font-extrabold text-amber-800 mt-0.5">${convRate}%</div>
+            </div>
+          </div>
+
+          <div class="rounded-xl border border-slate-200 overflow-hidden bg-white">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead class="bg-[#0D2B42] text-white font-mono-num text-[9.5px] uppercase tracking-wider">
+                  <tr>
+                    <th class="py-2.5 px-3">Officer</th>
+                    <th class="py-2.5 px-3 text-center">Agreed Conv.</th>
+                    <th class="py-2.5 px-3 text-center">Settings Conv.</th>
+                    <th class="py-2.5 px-3 text-center">Total Verified</th>
+                    <th class="py-2.5 px-3 text-center">Still in DB</th>
+                    <th class="py-2.5 px-3 text-center">Conv. Rate</th>
+                    <th class="py-2.5 px-3 text-right">Weekly (${weeklyTarget})</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">${vRows}</tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      } else {
+        panelHtml = `
           <div class="rounded-xl border border-orange-200 overflow-hidden bg-white">
-            <div class="overflow-x-auto max-h-40">
-              ${(IS_GAS && state.liveAdminSummary && state.liveAdminSummary.coverageSummary && state.liveAdminSummary.coverageSummary.items.length)
+            <div class="px-3 py-2 bg-orange-50/80 border-b border-orange-200 flex items-center justify-between">
+              <span class="font-mono-num text-[10px] font-bold uppercase tracking-wider text-orange-900">Coverage Issues (Network Team Handoff)</span>
+              <span class="font-mono-num text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-100 text-orange-800">${covOpen} Open</span>
+            </div>
+            <div class="overflow-x-auto max-h-72">
+              ${covItems.length
                 ? `<table class="w-full text-left border-collapse text-[11px]">
-                    <thead class="bg-orange-50/70 border-b border-orange-200 font-mono-num text-[9.5px] uppercase tracking-wider text-orange-900">
+                    <thead class="bg-slate-50 border-b border-slate-200 font-mono-num text-[9.5px] uppercase tracking-wider text-slate-600">
                       <tr>
-                        <th class="py-1.5 px-2.5">Date</th>
-                        <th class="py-1.5 px-2.5">Mobile</th>
-                        <th class="py-1.5 px-2.5">Place</th>
-                        <th class="py-1.5 px-2.5">Type</th>
-                        <th class="py-1.5 px-2.5">Tower / SubDiv</th>
-                        <th class="py-1.5 px-2.5">Remark</th>
+                        <th class="py-2 px-2.5">Date</th>
+                        <th class="py-2 px-2.5">Mobile</th>
+                        <th class="py-2 px-2.5">Place</th>
+                        <th class="py-2 px-2.5">Issue Type</th>
+                        <th class="py-2 px-2.5">Tower / SubDiv</th>
+                        <th class="py-2 px-2.5">Remark</th>
                       </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
-                      ${state.liveAdminSummary.coverageSummary.items.map((c) => `
-                        <tr>
-                          <td class="py-1.5 px-2.5 font-mono-num whitespace-nowrap text-slate-600">${escapeHtml(c.date)}</td>
-                          <td class="py-1.5 px-2.5 font-mono-num text-slate-800">${escapeHtml(c.mobileMasked)}</td>
-                          <td class="py-1.5 px-2.5 font-semibold text-slate-900">${escapeHtml(c.placeName)}</td>
-                          <td class="py-1.5 px-2.5 text-orange-800 font-medium">${escapeHtml(c.issueType)}</td>
-                          <td class="py-1.5 px-2.5 font-mono-num text-slate-600">${escapeHtml(c.siteName || '-')}${c.subDiv ? ' · ' + escapeHtml(c.subDiv) : ''}</td>
-                          <td class="py-1.5 px-2.5 text-slate-600">${escapeHtml(c.primaryRemark)}</td>
-                        </tr>
-                      `).join('')}
+                      ${covItems.map((c) => `
+                        <tr class="hover:bg-slate-50">
+                          <td class="py-2 px-2.5 font-mono-num whitespace-nowrap text-slate-600">${escapeHtml(c.date)}</td>
+                          <td class="py-2 px-2.5 font-mono-num text-slate-800">${escapeHtml(c.mobileMasked)}</td>
+                          <td class="py-2 px-2.5 font-semibold text-slate-900">${escapeHtml(c.placeName)}</td>
+                          <td class="py-2 px-2.5 text-orange-800 font-medium">${escapeHtml(c.issueType)}</td>
+                          <td class="py-2 px-2.5 font-mono-num text-slate-600">${escapeHtml(c.siteName || '-')}${c.subDiv ? ' · ' + escapeHtml(c.subDiv) : ''}</td>
+                          <td class="py-2 px-2.5 text-slate-600">${escapeHtml(c.primaryRemark)}</td>
+                        </tr>`).join('')}
                     </tbody>
                   </table>`
-                : '<div class="p-3 text-xs text-slate-400">No coverage issues logged yet. Flagged cases also save in the <strong>Coverage_Issues</strong> tab with full unmasked numbers and tower details.</div>'}
+                : '<div class="p-4 text-xs text-slate-400">No coverage issues logged yet. Flagged cases also save in the <strong>Coverage_Issues</strong> tab with full details.</div>'}
             </div>
           </div>
-        </div>
-        <div>
-          <div class="flex items-center justify-between mb-1.5">
-            <span class="font-mono-num text-[10px] font-bold uppercase tracking-wider text-slate-500">Recent Session Audit Log (Masked)</span>
-            <button id="lockAdminBtn" type="button" class="text-[11px] font-semibold text-rose-700 hover:underline">Lock View</button>
+        `;
+      }
+
+      body.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200">
+          <div class="flex flex-wrap items-center gap-1.5">
+            ${tabBtn('daily', 'Daily Live', 'activity', teamDaily.total)}
+            ${tabBtn('cumulative', 'Cumulative', 'layers', teamCum.total)}
+            ${tabBtn('verified', 'Verified DB', 'check-circle-2', vt.positiveConverted)}
+            ${tabBtn('coverage', 'Coverage', 'radio-tower', covOpen)}
           </div>
-          <div class="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs font-mono-num text-slate-600 space-y-1.5 max-h-36 overflow-y-auto">
-            ${state.auditLog.length === 0
-              ? '<div class="text-slate-400">No calls logged in this browser session yet.</div>'
-              : state.auditLog.slice(0, 8).map((l) => `
-                <div class="flex items-center justify-between gap-2">
-                  <span>${escapeHtml(l.time)} · <b>${escapeHtml(l.officerId)}</b> · ${escapeHtml(l.masked)}</span>
-                  <span class="text-slate-900 font-semibold">${escapeHtml(l.remark)} (#${l.attempt})</span>
-                </div>
-              `).join('')}
+          <div class="flex items-center gap-2">
+            <button id="refreshAdminBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 transition">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+              <span>Refresh</span>
+            </button>
+            <button id="lockAdminBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-bold text-rose-700 transition">
+              <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+              <span>Lock</span>
+            </button>
           </div>
         </div>
+        <div class="space-y-3 pt-1">${panelHtml}</div>
       `;
+
       if (window.lucide) lucide.createIcons();
+      body.querySelectorAll('[data-admin-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.adminTab = btn.dataset.adminTab;
+          renderAdminModal();
+        });
+      });
+      document.getElementById('refreshAdminBtn')?.addEventListener('click', () => {
+        if (!IS_GAS) { renderAdminModal(); return; }
+        state.adminLoading = true;
+        renderAdminModal();
+        google.script.run
+          .withSuccessHandler((sr) => {
+            state.adminLoading = false;
+            if (sr && sr.ok) {
+              state.liveAdminSummary = sr;
+              showToast('Admin Dashboard refreshed.');
+            } else {
+              showToast((sr && sr.error) ? sr.error : 'Could not refresh.');
+            }
+            renderAdminModal();
+          })
+          .withFailureHandler(() => {
+            state.adminLoading = false;
+            renderAdminModal();
+            showToast('Refresh failed. Check connection.');
+          })
+          .getManagerSummary(state.adminId || 'ADMIN', state.adminPin);
+      });
       document.getElementById('lockAdminBtn').addEventListener('click', () => {
         state.adminUnlocked = false;
         state.adminPin = '';
+        state.adminTab = 'daily';
         renderAdminModal();
       });
     }
-
     function tryUnlockAdmin() {
       const val = (document.getElementById('adminPinGateInput')?.value || '').trim();
       const err = document.getElementById('adminPinError');
