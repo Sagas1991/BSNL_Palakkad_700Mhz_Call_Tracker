@@ -345,6 +345,15 @@
             </div>
           </div>
 
+          <!-- SIM Mela Mode Active Banner (Shown automatically when Admin activates Mela Mode) -->
+          <div id="melaActiveBanner" class="hidden mt-3.5 rounded-xl bg-amber-500/15 border border-amber-400 px-3.5 py-2.5 flex items-start gap-2.5">
+            <i data-lucide="radio-tower" class="w-4 h-4 text-amber-800 shrink-0 mt-0.5"></i>
+            <div class="text-xs text-amber-950">
+              <div class="font-extrabold uppercase tracking-wide text-[10px] text-amber-800">SIM Mela Mode Active · 3G SIM Upgrade</div>
+              <div id="melaBannerDetail" class="font-semibold mt-0.5">Invite customer to upgrade their 3G SIM to 4G at the Mela.</div>
+            </div>
+          </div>
+
           <!-- Previous Contact Hint (Shown when a Not Changed customer arrives from new DB) -->
           <div id="prevContactBanner" class="hidden mt-3.5 rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 flex items-start gap-2.5">
             <i data-lucide="history" class="w-4 h-4 text-amber-700 shrink-0 mt-0.5"></i>
@@ -854,6 +863,9 @@
         markCallBackWaSent(adminId, adminPin, mobileRaw, status) {
           callGasApi('markCallBackWaSent', { adminId, adminPin, mobileRaw, status }).then(onSuccess).catch(onFailure);
         },
+        setMelaMode(adminId, adminPin, config) {
+          callGasApi('setMelaMode', { adminId, adminPin, config }).then(onSuccess).catch(onFailure);
+        },
       };
       return runner;
     }
@@ -1122,6 +1134,20 @@
             state.liveNotAttended = res.notAttendedList || [];
             state.liveReport = res.report || null;
             renderStats();
+      const melaEl = document.getElementById('melaActiveBanner');
+      if (melaEl) {
+        const mm = state.melaMode;
+        if (mm && mm.active) {
+          melaEl.classList.remove('hidden');
+          const dEl = document.getElementById('melaBannerDetail');
+          if (dEl) {
+            const parts = [mm.venue, mm.timing].filter(Boolean);
+            dEl.textContent = parts.length ? parts.join(' · ') : 'Invite customer to upgrade their 3G SIM to 4G at today\'s Mela.';
+          }
+        } else {
+          melaEl.classList.add('hidden');
+        }
+      }
             renderNotAttendedDrawer();
             if (!document.getElementById('reportModalBackdrop').classList.contains('hidden')) {
               renderReportModal();
@@ -1147,6 +1173,7 @@
             return;
           }
           state.liveCustomer = res.done ? null : normalizeLiveRecord(res.record);
+          state.melaMode = res.melaMode || { active: false };
           state.selectedRemark = null;
           renderAll(animate);
         })
@@ -2010,6 +2037,8 @@
       const covItems = (summary && summary.coverageSummary && summary.coverageSummary.items) ? summary.coverageSummary.items : [];
       const covOpen = (summary && summary.coverageSummary) ? summary.coverageSummary.openCount : 0;
       const cbSummary = (summary && summary.callBackSummary) ? summary.callBackSummary : { pendingCount: 0, sentCount: 0, notWaCount: 0, totalCount: 0, items: [] };
+      const melaSum = (summary && summary.melaSummary) ? summary.melaSummary : { config: { active: false, subDiv: '', siteName: '', venue: '', timing: '' }, tabFound: false, totalRows: 0, totalFresh: 0, subDivs: [], sites: [] };
+      const melaCfg = melaSum.config || { active: false, subDiv: '', siteName: '', venue: '', timing: '' };
       const WA_ICON_URI = 'data:image/webp;base64,UklGRu4EAABXRUJQVlA4IOIEAACwGgCdASpAAEAAPj0cikOiIaETDVdgIAPEtgBOmXtFj2q/gB8oFI/uH4cw/7lV7WfmAfpl0zvMB+ufoZ+oz0AP7N/iOsA/YD2AP059Lv9u/hH/cL9u/Z6/+lOz+z5ZP7f/jeGXeG/yD7mYQDwxegN/meV/6D/5n+G+A7+Wf1jrQeir+pqAgfJ0TnBe6bWwMrl6I7TIYOUMJXAk/h7QlBxYXawGveOIzOevoYCnRjCY45uoozyOmwj/uqVV8nt6dX+Z+4WX9WVWQ0o9RV5zMeQ3wos3vR8cmc1ZOePGAQAA/v8JkfM/ZAB/+jDFCKE4r/7O7RbLTVWmEKR8ApErv4vWq86iT4D18bNn5cvN7l0IR9mW2gJqPh4AvsYA3mtrvc/8+J0Vbkb/TREtDLQrZrs4MUaFbmo1ulIOzLfJ1YJ86P7+SwZpvl1hdWHGxXs78uj2dQ0VRVhmuFBiT3trqs1AUhr8Hkj4kZuESXRdGcEKOSH/zFlma5cPvxvN3xxav96fsogCrcPM5sxpEPLzErz5JcwMW/I3wg0f4r/qDCsvUx0agwh5Z7IhDtLv/x+tVb5vxnkzR+Ka+ov7X3In8Wt3niGNcyvuWJabn4nMOn6o+EVti6JodhVdOiYv4zKPP2keXAx/oIG7V1NyXzQYLoZnIn7Edpfq6f1b6uPuN8mhnPCOCXmLqQd/3oIHGdg72wRaUy0GF92ltosxf2vqUopMs1IJ7ZV4LFchixJFxwa4fslA7qrqfMPT2LmdreJZ/9ubW3yYx5NzS90rVek8q8WWnHwNNu0tzST/NXTKizQhv+2xkflz4d+8N7RbB4gb4XWQEgOKQyWPlWY4RF6Dlo8DzrsrO+Vd7dV9gbNUt/QzPlxV7v9FyI+ffzwaIEcWumAY6+PaSLUR79cGLNgMh4IOKAu/U+NKyqcMM9yQQK1jAeUQsF+2lbaNOQGavV40//Q8upyE/OtJ7H61x538Yo1jseYAIy/vsA0MH1WULPcqeD/Llr/78xH5G8MDRzlWD9CvvBQXQRzXeXTNf3nR8QhnYKWjW5Hu6lgIgxZTxKnm2nLuLVj8ghRc4b6RM5yGiGN08nEraUYgo9dcgcn5H/k1/T7GFz9rjmDDn7zeOSiNl1VCR3MZCxpLXGO7oCu6EjNuznTlGM9Ecajdu9CO/0dt92QTpDt4x7K2jPGPHSDc6/gxvSm5L2++ca1ObNxqH5qQwMJKsBOr1S7KCvuAyqi/cLw4LitlyFn/Opn1556R+PhbzDGhz75/ufkInV1QuZzjWzb9MAymjyosketC7JMyItLRlXz/Wwck7AR7S76D/t2XMvfpPVgy/4uxR4O4AbEjGbDEduGm85SIKOlvgCvS/G35PwujoifGxiSYB+lc8hN0faEV9a8w20l2fCdMtsqNfs+9i8KVOUpJnGLm71++tVquL1KfXf9j6d7R5RFcgUE7bnyxU9CobWcNjR+i/6zI4y7AJQmpZX/CsjztsA/Fh/qvmUKh9GZ3PxCd20fS2cTbsISBMcc2s5a2vfqjfiV/bXQGnAymrDi+Hm4zAfXwK0BnnBfOElhPevXp+Jk1BNqF+RLfv+jVJ63SMOm42QkVIlht/++JSNVGybFYjjmvnrpEXXftycjcPrLfu28aeDZmDO0RNYMAbXmTDfCsVEwAAA==';
       const TICK_ICON_URI = 'data:image/webp;base64,UklGRh4EAABXRUJQVlA4IBIEAAAwFQCdASpAAEAAPj0Wh0OiIQ38rBAB4lsALja0Iw3u/mx19+ZfcnnbTtdZf637me0b4gHSP8wH7D+jN6uvQA/rv+S6y/0KPKr9jj+7/8r0gPUA//+H6xc3baIEcCuIFQQynxlfTnsB/yv+wdbTyZm0tyAM3Cvmr9lpW3338ev49AhyCgdVDW6+cUd01doFmT+aQkFanP1g2jFcYqQXshASvk/A2tg5beFQShbd+xmG+aAAAP7//pQhq976u8mn/4PUB9LXaiWfTXhXPuUUOwsbV7yfPrEXunvZ+V1r4gDMNZ58AknoerYK4e3hvw1NO6dVTBnQWDuoJf/C/RdqfPQai9QVBTXhVEPAYHXiMxnaeS8tW431czRtGQSwNHfY1N7mMXkMm7JBEw6OZ7QuxGaU+stxqCpClJZlfZxZobaXUcfHUZD+DETIJESi3hCaBntZ1KEGkNw9kapRpXW47lvXwLsZ/LzYouWaRiSkfWZ0168YwO8yOj8Ld1uAcg9NGufteIPAmiiMhDia3WOV5RF0o+OpTXK6/kIyKRuOkYGv7DlgHdovIz8wJPrYLSU7g7a05gxwi9c8Cfzy8Il3WUyUmEb0FDqgbBlRTNWGsBAy2wcBSfP/giUhpmfnqTZtzKA6NLDHEHTBP7yENjM8m4HrESFOOPsct0uCPaHncKoljGE7SSubcOzuNbpziCD14J4CsCmveOjj9KvIem+XUULa+ncQ/P9YY4i/IJnRq84wms0ErZ5ihX/hRTNu4+XyPrwj8rKIf1WJbH8mVX7Y2cgRAyY7j3Ff8AKtcWPZoQtPvCNEbA8bewe2ZZC7QP6r/29orFyzksIIyJLqJ1I6uyYf1Bd7Wvz6se1PXoYjVviRyAxpuV5+OSR9buCkNrryBZEYKd/Uki+AZN2TlcwCWLztqsdcX5U60zRGoyxQbrmj0Fe03xZUXNpTTvj+eW1QcCxKRZuqwExLh4ZDJeYn8hFaYdEC3/U8qetJLXj+ZODAchXov6NHoTEQ9gn1w+TNPpb020uzk06XDP2zT4DsGA93TRzv++CZ4J/+vhVHegSE1//0rygmaxYF2u0cPXBWdP7bwVcQayTROIKMbkUba9BGB8GHAiFGSfrYNJ2myCb/uYg7Oo7V0YYGiowYEmVD2xXFBcL+CjSH+DFj6sUPaHPKE1oi5+MOt5JXnJGyHiC2UETieeYFuKWP7QOHxfDEHVHU3TQ9kTJP3u+ZbcvDZggpvJwIstVccwzGHSAjfgb1RjlIwPvKm3SATF0DFwzHYF0QPysP6I/o8WW3SV0+wegT/UKFr324UBggQi0zu/cH+60kgqEAlYXmQ50/NlPi8fnHCX79KXaCOa4QguSEG6bTiFCmgAMacUENcvr5NdW0bAAA';
       const X_ICON_URI = 'data:image/webp;base64,UklGRj4FAABXRUJQVlA4IDIFAACwGQCdASpAAEAAPj0aiUOiIYoDKhAB4lsAJ0yrwgHsJ1D+dfeT9wNfB5rvLn9a+67tE+YB+lX866gHmA/U3fAP5X/detS9AD9mfTK9i/9s/Rj+//RK+yP+v8pp7JZO37jwo7T/+R3geB+kCwgPTTzkPSX+x/u3wD/qV/yvVp9iv6zex3+jTTQifKRgUgKeB4x0Y6uirRv+BMdZ3sO7pbL+bIilYHPIeQAum3L3Dwk/Su71ppRRxJSHtt2IvKhbB32YLdzwwAF12zmgGBDWcnYckV+nrP8AAP7/9KENXlm/d413J2bxeVbDfqFNLdLsiOiwGgqJG73rtrKZQeCdXdvDMo+pHyK5AtBH/0j/EfvybwtBxn8KS6zVEobu/NS57g/njtRbCBELLXivilroTrVd2xJEOy+0fmAY1zCoQ+h++Htf5jrgOlzajSauk6mt33zBqNPBOkleGd2eW/WctLWxt38JT0GkVz6GucULrYkj+i1M+/vQHODderCsC5RDWPiDuA6B+YWUCsnLTMVWMQuTz/vZgOKDjbGPP8Eq6GHz8XDIo++y7GCpi5lx9ipjQT2o/j8yPf9LoKKeIFQS7LX2sPTpovsoVpggTR3Z+d4X+/7eK9Ypxxu5TBfkzT+qYzVmCq3qN3y5+kv8i8obtmL/7F9zJR+6WeCifqqLdUrwLKxgCxYNvsOXsXWb/JbgU80GgxYf10p08Ng4IFeJLGTEDZp0i7UTM9RtQ37ex9ILViS1JY0f+LqbBqojFsCu3O4iPi5/K62DwiAbWCeyA/1fSRYAn2+jv/TrQ8dO62xMPXnic4kxX2X3qSeShxA4JUh4t15KwKIA3+P1do7KlG49KGCI+EPtl0CAax5t7EmqHvYU+tRJaPRYFu6vOdeKpITCap3PUvUz/JpvOKv4zbkyGYmMZf9FMKJeJh9QngpZ8N57hB4r6d27fG3F2R/cZGfDlPxVeYDeb7w89UZVFrvB0jNi1Mln0GBEcPhJ/8NfwaW/jYripixv/6+l5V9xAAz1eXzHVKXzFZkPf8/79cRgxXanE9IyPnn5RrZAnp3xDhhVyv1Kev+MWkRAW/GZ0aAMrxjd/1PGoK3tpkXlSXm2jBna2boAuxDm3dMnMbZZyKL/i6vSI/aCK3aJfmHYwGDDCn5C8TmmU+DPm6iNRozKCQtr5f/kafinfnAB4GneoVuWQfvbHL7QThm0j7+8MHny3FJjJLlwDEWM+NB4suKMaL14H+YQNksLHLB3JT/MNWz9wJqsfnADyzEuAo+Bs9rv2p5V7GNYuF/X3AkCyapGTYFM8hJzJ5cWguaVSEJCjGeQHewy306Fsc7HKrXJnmJ3W6z0Do9IbvLpBUxJAKtlJRoW6JlIuHzJQ1//qqmUNVDapfP/HGMemQZ8ofzee+KTv3Ay0mGRix5eYPHCGy6S1cXve6p0reRzG+n6i0qjA2poLIp8xuRKImkaf2sVWUHS+I5t+mjJZV28VVOIbI0nqnyPpfDKn8i25MBl7KSv6r6QUWKPVtyTMz9rCx9FhVTrWoCX3E9Bl7nbKlHdc5ekIGjKLKKXQkWQP7/GhL7zsQZA1sfvvRQsyoWFumdok0bqldlWlhLeVjr7290goKoVLYxaeccwtOPgWNQH8KAHUn94//vPwVtuFo1kLS69X7c9bclO/oM4TSVvO+k36kGb3yYIvIFdqUOPqBtl7E8dKnldd8PSkYO9DhIuYHlgkn3SlrPlkJHdpCtgMBksgbxPJpIqOLHcCr058IdtR976lCAA';
@@ -2464,6 +2493,75 @@
             </div>
           </div>
         `;
+      } else if (tab === 'mela') {
+        const subDivs = melaSum.subDivs || [];
+        const allSites = melaSum.sites || [];
+        const selSub = state.melaDraftSubDiv !== undefined ? state.melaDraftSubDiv : (melaCfg.subDiv || '');
+        const selSite = state.melaDraftSite !== undefined ? state.melaDraftSite : (melaCfg.siteName || '');
+        const filteredSites = selSub ? allSites.filter((s) => s.subDiv === selSub) : allSites;
+        const venueVal = state.melaDraftVenue !== undefined ? state.melaDraftVenue : (melaCfg.venue || '');
+        const timingVal = state.melaDraftTiming !== undefined ? state.melaDraftTiming : (melaCfg.timing || '');
+
+        panelHtml = `
+          <div class="space-y-4">
+            <div class="rounded-2xl border p-4 flex flex-wrap items-center justify-between gap-3 ${
+              melaCfg.active ? 'bg-amber-50 border-amber-300' : 'bg-slate-50 border-slate-200'
+            }">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider ${
+                    melaCfg.active ? 'bg-amber-500 text-white' : 'bg-slate-300 text-slate-700'
+                  }">${melaCfg.active ? 'Mela Mode ON' : 'Phase 1 Active (Mela OFF)'}</span>
+                  <span class="text-xs font-bold text-slate-800">${melaSum.totalFresh} fresh 3G-SIM numbers available</span>
+                </div>
+                <div class="text-xs text-slate-600 mt-1">
+                  ${melaCfg.active
+                    ? `Officers are calling <strong>${escapeHtml(melaCfg.siteName || melaCfg.subDiv || 'selected tower')}</strong>${melaCfg.subDiv && melaCfg.siteName ? ' (' + escapeHtml(melaCfg.subDiv) + ')' : ''} from <strong>3G_SIM_in_4G_Handset</strong> only.`
+                    : 'Officers are currently calling the normal Phase-1 queue (4G SIM in 2G/3G settings).'}
+                </div>
+              </div>
+              ${melaCfg.active ? `
+                <button type="button" id="disableMelaBtn" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition whitespace-nowrap">
+                  Switch Back to Phase-1
+                </button>
+              ` : ''}
+            </div>
+
+            <div class="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
+              <div class="text-xs font-bold text-[#0D2B42]">Select Mela Location (3G SIM in 4G Handset)</div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">Sub-Division (SubDiv)</label>
+                  <select id="melaSubDivSelect" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0D2B42]/20">
+                    <option value="">All Sub-Divisions (${melaSum.totalFresh} fresh)</option>
+                    ${subDivs.map((sd) => `<option value="${escapeHtml(sd.name)}" ${sd.name === selSub ? 'selected' : ''}>${escapeHtml(sd.name)} — ${sd.fresh} fresh / ${sd.total}</option>`).join('')}
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">Mobile Tower (SiteName)</label>
+                  <select id="melaSiteSelect" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0D2B42]/20">
+                    <option value="">All Towers in Selection</option>
+                    ${filteredSites.map((st) => `<option value="${escapeHtml(st.siteName)}" ${st.siteName === selSite ? 'selected' : ''}>${escapeHtml(st.siteName)} — ${st.fresh} fresh (${escapeHtml(st.subDiv)})</option>`).join('')}
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">Venue / Landmark (shown to officers)</label>
+                  <input id="melaVenueInput" type="text" value="${escapeHtml(venueVal)}" placeholder="e.g., Near Ottapalam Bus Stand" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0D2B42]/20" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">Date & Timings (shown to officers)</label>
+                  <input id="melaTimingInput" type="text" value="${escapeHtml(timingVal)}" placeholder="e.g., 3 Jan, 9:30 AM – 4:00 PM" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0D2B42]/20" />
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+                <div class="text-[11px] text-slate-500">Officers will never see raw SiteName / SubDiv codes — only your Venue & Timing banner.</div>
+                <button type="button" id="activateMelaBtn" class="px-4 py-2 rounded-xl bg-[#0D2B42] hover:bg-[#163d5c] text-white text-xs font-bold transition">
+                  ${melaCfg.active ? 'Update Mela Mode' : 'Activate Mela Mode'}
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
       }
 
       body.innerHTML = `
@@ -2474,6 +2572,7 @@
             ${tabBtn('verified', 'Verified DB', 'check-circle-2', vt.positiveConverted)}
             ${tabBtn('coverage', 'Coverage', 'radio-tower', covOpen)}
             ${tabBtn('callback', 'Call Back', 'message-circle', cbPending)}
+            ${tabBtn('mela', 'Mela Mode', 'radio-tower', melaCfg.active ? 'ON' : 'OFF')}
           </div>
           <div class="flex items-center gap-2">
             <button id="refreshAdminBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 transition">
@@ -2602,6 +2701,76 @@
         a.remove();
         URL.revokeObjectURL(url);
         showToast(`Exported ${pending.length} contacts (.vcf).`);
+      });
+      document.getElementById('melaSubDivSelect')?.addEventListener('change', (e) => {
+        state.melaDraftSubDiv = e.target.value;
+        state.melaDraftSite = '';
+        renderAdminModal();
+      });
+      document.getElementById('melaSiteSelect')?.addEventListener('change', (e) => {
+        state.melaDraftSite = e.target.value;
+      });
+      document.getElementById('melaVenueInput')?.addEventListener('input', (e) => {
+        state.melaDraftVenue = e.target.value;
+      });
+      document.getElementById('melaTimingInput')?.addEventListener('input', (e) => {
+        state.melaDraftTiming = e.target.value;
+      });
+      document.getElementById('activateMelaBtn')?.addEventListener('click', () => {
+        const subDiv = document.getElementById('melaSubDivSelect')?.value || '';
+        const siteName = document.getElementById('melaSiteSelect')?.value || '';
+        const venue = document.getElementById('melaVenueInput')?.value || '';
+        const timing = document.getElementById('melaTimingInput')?.value || '';
+        if (!subDiv && !siteName) {
+          showToast('Please select a Sub-Division or Tower first.');
+          return;
+        }
+        if (!IS_GAS) { showToast('Preview mode: Mela Mode activated.'); return; }
+        const btn = document.getElementById('activateMelaBtn');
+        if (btn) btn.disabled = true;
+        google.script.run
+          .withSuccessHandler((res) => {
+            if (btn) btn.disabled = false;
+            if (res && res.ok) {
+              if (state.liveAdminSummary && res.melaSummary) state.liveAdminSummary.melaSummary = res.melaSummary;
+              state.melaMode = { active: true, venue, timing };
+              showToast('SIM Mela Mode Activated!');
+              renderAdminModal();
+            } else {
+              showToast((res && res.error) ? res.error : 'Could not activate Mela Mode.');
+            }
+          })
+          .withFailureHandler(() => {
+            if (btn) btn.disabled = false;
+            showToast('Request failed. Check connection.');
+          })
+          .setMelaMode(state.adminId || 'ADMIN', state.adminPin, { active: true, subDiv, siteName, venue, timing });
+      });
+      document.getElementById('disableMelaBtn')?.addEventListener('click', () => {
+        if (!IS_GAS) { showToast('Preview mode: Switched back to Phase-1.'); return; }
+        const btn = document.getElementById('disableMelaBtn');
+        if (btn) btn.disabled = true;
+        google.script.run
+          .withSuccessHandler((res) => {
+            if (btn) btn.disabled = false;
+            if (res && res.ok) {
+              if (state.liveAdminSummary && res.melaSummary) state.liveAdminSummary.melaSummary = res.melaSummary;
+              state.melaMode = { active: false };
+              state.melaDraftSubDiv = '';
+              state.melaDraftSite = '';
+              state.melaDraftVenue = '';
+              state.melaDraftTiming = '';
+              showToast('Switched back to Phase-1 queue.');
+              renderAdminModal();
+            } else {
+              showToast((res && res.error) ? res.error : 'Could not switch off Mela Mode.');
+            }
+          })
+          .withFailureHandler(() => {
+            if (btn) btn.disabled = false;
+            showToast('Request failed. Check connection.');
+          })
+          .setMelaMode(state.adminId || 'ADMIN', state.adminPin, { active: false });
       });
       document.getElementById('lockAdminBtn').addEventListener('click', () => {
         state.adminUnlocked = false;
