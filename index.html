@@ -2009,7 +2009,10 @@
       };
       const covItems = (summary && summary.coverageSummary && summary.coverageSummary.items) ? summary.coverageSummary.items : [];
       const covOpen = (summary && summary.coverageSummary) ? summary.coverageSummary.openCount : 0;
-      const cbSummary = (summary && summary.callBackSummary) ? summary.callBackSummary : { pendingCount: 0, sentCount: 0, totalCount: 0, items: [] };
+      const cbSummary = (summary && summary.callBackSummary) ? summary.callBackSummary : { pendingCount: 0, sentCount: 0, notWaCount: 0, totalCount: 0, items: [] };
+      const WA_ICON_URI = 'data:image/webp;base64,UklGRu4EAABXRUJQVlA4IOIEAACwGgCdASpAAEAAPj0cikOiIaETDVdgIAPEtgBOmXtFj2q/gB8oFI/uH4cw/7lV7WfmAfpl0zvMB+ufoZ+oz0AP7N/iOsA/YD2AP059Lv9u/hH/cL9u/Z6/+lOz+z5ZP7f/jeGXeG/yD7mYQDwxegN/meV/6D/5n+G+A7+Wf1jrQeir+pqAgfJ0TnBe6bWwMrl6I7TIYOUMJXAk/h7QlBxYXawGveOIzOevoYCnRjCY45uoozyOmwj/uqVV8nt6dX+Z+4WX9WVWQ0o9RV5zMeQ3wos3vR8cmc1ZOePGAQAA/v8JkfM/ZAB/+jDFCKE4r/7O7RbLTVWmEKR8ApErv4vWq86iT4D18bNn5cvN7l0IR9mW2gJqPh4AvsYA3mtrvc/8+J0Vbkb/TREtDLQrZrs4MUaFbmo1ulIOzLfJ1YJ86P7+SwZpvl1hdWHGxXs78uj2dQ0VRVhmuFBiT3trqs1AUhr8Hkj4kZuESXRdGcEKOSH/zFlma5cPvxvN3xxav96fsogCrcPM5sxpEPLzErz5JcwMW/I3wg0f4r/qDCsvUx0agwh5Z7IhDtLv/x+tVb5vxnkzR+Ka+ov7X3In8Wt3niGNcyvuWJabn4nMOn6o+EVti6JodhVdOiYv4zKPP2keXAx/oIG7V1NyXzQYLoZnIn7Edpfq6f1b6uPuN8mhnPCOCXmLqQd/3oIHGdg72wRaUy0GF92ltosxf2vqUopMs1IJ7ZV4LFchixJFxwa4fslA7qrqfMPT2LmdreJZ/9ubW3yYx5NzS90rVek8q8WWnHwNNu0tzST/NXTKizQhv+2xkflz4d+8N7RbB4gb4XWQEgOKQyWPlWY4RF6Dlo8DzrsrO+Vd7dV9gbNUt/QzPlxV7v9FyI+ffzwaIEcWumAY6+PaSLUR79cGLNgMh4IOKAu/U+NKyqcMM9yQQK1jAeUQsF+2lbaNOQGavV40//Q8upyE/OtJ7H61x538Yo1jseYAIy/vsA0MH1WULPcqeD/Llr/78xH5G8MDRzlWD9CvvBQXQRzXeXTNf3nR8QhnYKWjW5Hu6lgIgxZTxKnm2nLuLVj8ghRc4b6RM5yGiGN08nEraUYgo9dcgcn5H/k1/T7GFz9rjmDDn7zeOSiNl1VCR3MZCxpLXGO7oCu6EjNuznTlGM9Ecajdu9CO/0dt92QTpDt4x7K2jPGPHSDc6/gxvSm5L2++ca1ObNxqH5qQwMJKsBOr1S7KCvuAyqi/cLw4LitlyFn/Opn1556R+PhbzDGhz75/ufkInV1QuZzjWzb9MAymjyosketC7JMyItLRlXz/Wwck7AR7S76D/t2XMvfpPVgy/4uxR4O4AbEjGbDEduGm85SIKOlvgCvS/G35PwujoifGxiSYB+lc8hN0faEV9a8w20l2fCdMtsqNfs+9i8KVOUpJnGLm71++tVquL1KfXf9j6d7R5RFcgUE7bnyxU9CobWcNjR+i/6zI4y7AJQmpZX/CsjztsA/Fh/qvmUKh9GZ3PxCd20fS2cTbsISBMcc2s5a2vfqjfiV/bXQGnAymrDi+Hm4zAfXwK0BnnBfOElhPevXp+Jk1BNqF+RLfv+jVJ63SMOm42QkVIlht/++JSNVGybFYjjmvnrpEXXftycjcPrLfu28aeDZmDO0RNYMAbXmTDfCsVEwAAA==';
+      const TICK_ICON_URI = 'data:image/webp;base64,UklGRh4EAABXRUJQVlA4IBIEAAAwFQCdASpAAEAAPj0Wh0OiIQ38rBAB4lsALja0Iw3u/mx19+ZfcnnbTtdZf637me0b4gHSP8wH7D+jN6uvQA/rv+S6y/0KPKr9jj+7/8r0gPUA//+H6xc3baIEcCuIFQQynxlfTnsB/yv+wdbTyZm0tyAM3Cvmr9lpW3338ev49AhyCgdVDW6+cUd01doFmT+aQkFanP1g2jFcYqQXshASvk/A2tg5beFQShbd+xmG+aAAAP7//pQhq976u8mn/4PUB9LXaiWfTXhXPuUUOwsbV7yfPrEXunvZ+V1r4gDMNZ58AknoerYK4e3hvw1NO6dVTBnQWDuoJf/C/RdqfPQai9QVBTXhVEPAYHXiMxnaeS8tW431czRtGQSwNHfY1N7mMXkMm7JBEw6OZ7QuxGaU+stxqCpClJZlfZxZobaXUcfHUZD+DETIJESi3hCaBntZ1KEGkNw9kapRpXW47lvXwLsZ/LzYouWaRiSkfWZ0168YwO8yOj8Ld1uAcg9NGufteIPAmiiMhDia3WOV5RF0o+OpTXK6/kIyKRuOkYGv7DlgHdovIz8wJPrYLSU7g7a05gxwi9c8Cfzy8Il3WUyUmEb0FDqgbBlRTNWGsBAy2wcBSfP/giUhpmfnqTZtzKA6NLDHEHTBP7yENjM8m4HrESFOOPsct0uCPaHncKoljGE7SSubcOzuNbpziCD14J4CsCmveOjj9KvIem+XUULa+ncQ/P9YY4i/IJnRq84wms0ErZ5ihX/hRTNu4+XyPrwj8rKIf1WJbH8mVX7Y2cgRAyY7j3Ff8AKtcWPZoQtPvCNEbA8bewe2ZZC7QP6r/29orFyzksIIyJLqJ1I6uyYf1Bd7Wvz6se1PXoYjVviRyAxpuV5+OSR9buCkNrryBZEYKd/Uki+AZN2TlcwCWLztqsdcX5U60zRGoyxQbrmj0Fe03xZUXNpTTvj+eW1QcCxKRZuqwExLh4ZDJeYn8hFaYdEC3/U8qetJLXj+ZODAchXov6NHoTEQ9gn1w+TNPpb020uzk06XDP2zT4DsGA93TRzv++CZ4J/+vhVHegSE1//0rygmaxYF2u0cPXBWdP7bwVcQayTROIKMbkUba9BGB8GHAiFGSfrYNJ2myCb/uYg7Oo7V0YYGiowYEmVD2xXFBcL+CjSH+DFj6sUPaHPKE1oi5+MOt5JXnJGyHiC2UETieeYFuKWP7QOHxfDEHVHU3TQ9kTJP3u+ZbcvDZggpvJwIstVccwzGHSAjfgb1RjlIwPvKm3SATF0DFwzHYF0QPysP6I/o8WW3SV0+wegT/UKFr324UBggQi0zu/cH+60kgqEAlYXmQ50/NlPi8fnHCX79KXaCOa4QguSEG6bTiFCmgAMacUENcvr5NdW0bAAA';
+      const X_ICON_URI = 'data:image/webp;base64,UklGRj4FAABXRUJQVlA4IDIFAACwGQCdASpAAEAAPj0aiUOiIYoDKhAB4lsAJ0yrwgHsJ1D+dfeT9wNfB5rvLn9a+67tE+YB+lX866gHmA/U3fAP5X/detS9AD9mfTK9i/9s/Rj+//RK+yP+v8pp7JZO37jwo7T/+R3geB+kCwgPTTzkPSX+x/u3wD/qV/yvVp9iv6zex3+jTTQifKRgUgKeB4x0Y6uirRv+BMdZ3sO7pbL+bIilYHPIeQAum3L3Dwk/Su71ppRRxJSHtt2IvKhbB32YLdzwwAF12zmgGBDWcnYckV+nrP8AAP7/9KENXlm/d413J2bxeVbDfqFNLdLsiOiwGgqJG73rtrKZQeCdXdvDMo+pHyK5AtBH/0j/EfvybwtBxn8KS6zVEobu/NS57g/njtRbCBELLXivilroTrVd2xJEOy+0fmAY1zCoQ+h++Htf5jrgOlzajSauk6mt33zBqNPBOkleGd2eW/WctLWxt38JT0GkVz6GucULrYkj+i1M+/vQHODderCsC5RDWPiDuA6B+YWUCsnLTMVWMQuTz/vZgOKDjbGPP8Eq6GHz8XDIo++y7GCpi5lx9ipjQT2o/j8yPf9LoKKeIFQS7LX2sPTpovsoVpggTR3Z+d4X+/7eK9Ypxxu5TBfkzT+qYzVmCq3qN3y5+kv8i8obtmL/7F9zJR+6WeCifqqLdUrwLKxgCxYNvsOXsXWb/JbgU80GgxYf10p08Ng4IFeJLGTEDZp0i7UTM9RtQ37ex9ILViS1JY0f+LqbBqojFsCu3O4iPi5/K62DwiAbWCeyA/1fSRYAn2+jv/TrQ8dO62xMPXnic4kxX2X3qSeShxA4JUh4t15KwKIA3+P1do7KlG49KGCI+EPtl0CAax5t7EmqHvYU+tRJaPRYFu6vOdeKpITCap3PUvUz/JpvOKv4zbkyGYmMZf9FMKJeJh9QngpZ8N57hB4r6d27fG3F2R/cZGfDlPxVeYDeb7w89UZVFrvB0jNi1Mln0GBEcPhJ/8NfwaW/jYripixv/6+l5V9xAAz1eXzHVKXzFZkPf8/79cRgxXanE9IyPnn5RrZAnp3xDhhVyv1Kev+MWkRAW/GZ0aAMrxjd/1PGoK3tpkXlSXm2jBna2boAuxDm3dMnMbZZyKL/i6vSI/aCK3aJfmHYwGDDCn5C8TmmU+DPm6iNRozKCQtr5f/kafinfnAB4GneoVuWQfvbHL7QThm0j7+8MHny3FJjJLlwDEWM+NB4suKMaL14H+YQNksLHLB3JT/MNWz9wJqsfnADyzEuAo+Bs9rv2p5V7GNYuF/X3AkCyapGTYFM8hJzJ5cWguaVSEJCjGeQHewy306Fsc7HKrXJnmJ3W6z0Do9IbvLpBUxJAKtlJRoW6JlIuHzJQ1//qqmUNVDapfP/HGMemQZ8ofzee+KTv3Ay0mGRix5eYPHCGy6S1cXve6p0reRzG+n6i0qjA2poLIp8xuRKImkaf2sVWUHS+I5t+mjJZV28VVOIbI0nqnyPpfDKn8i25MBl7KSv6r6QUWKPVtyTMz9rCx9FhVTrWoCX3E9Bl7nbKlHdc5ekIGjKLKKXQkWQP7/GhL7zsQZA1sfvvRQsyoWFumdok0bqldlWlhLeVjr7290goKoVLYxaeccwtOPgWNQH8KAHUn94//vPwVtuFo1kLS69X7c9bclO/oM4TSVvO+k36kGb3yYIvIFdqUOPqBtl7E8dKnldd8PSkYO9DhIuYHlgkn3SlrPlkJHdpCtgMBksgbxPJpIqOLHcCr058IdtR976lCAA';
       const cbItems = cbSummary.items || [];
       const cbPending = cbSummary.pendingCount || 0;
       if (state.adminCbLastOpened === undefined) {
@@ -2367,21 +2370,29 @@
           </div>
         `;
       } else if (tab === 'callback') {
+        const getWaSt = (it) => it.waStatus || (it.waSent ? 'SENT' : 'PENDING');
         const filteredCb = cbItems.filter((it) => {
-          if (cbFilter === 'pending') return !it.waSent;
-          if (cbFilter === 'sent') return it.waSent;
+          const st = getWaSt(it);
+          if (cbFilter === 'pending') return st === 'PENDING';
+          if (cbFilter === 'sent') return st === 'SENT';
+          if (cbFilter === 'notwa') return st === 'NOT_WA';
           return true;
         });
         const cbRows = filteredCb.map((it) => {
+          const st = getWaSt(it);
           const waText = encodeURIComponent(state.adminWaTemplate || '');
           const waHref = `https://wa.me/91${it.mobile}?text=${waText}`;
-          const isActiveWa = !it.waSent && state.adminCbLastOpened === it.mobile;
+          const isActiveWa = st === 'PENDING' && state.adminCbLastOpened === it.mobile;
           const rowCls = isActiveWa
             ? 'bg-amber-100/80 ring-1 ring-inset ring-amber-400 transition'
             : 'bg-white hover:bg-slate-50/80 transition';
           const activeBadge = isActiveWa
             ? '<span class="ml-1.5 inline-block px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wide bg-amber-500 text-white">Opened</span>'
-            : '';
+            : (st === 'SENT'
+              ? '<span class="ml-1.5 inline-block px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-sky-100 text-sky-700">Sent</span>'
+              : (st === 'NOT_WA'
+                ? '<span class="ml-1.5 inline-block px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-rose-100 text-rose-700">No WA</span>'
+                : ''));
           return `
             <tr data-cb-row="${escapeHtml(it.mobile)}" class="${rowCls}">
               <td class="py-2.5 px-3 font-mono-num text-xs font-bold text-slate-900 whitespace-nowrap">${escapeHtml(it.mobile)}${activeBadge}</td>
@@ -2392,17 +2403,22 @@
               <td class="py-2.5 px-2.5 text-xs text-slate-600 max-w-[180px] truncate" title="${escapeHtml(it.note || '')}">${escapeHtml(it.note || '—')}</td>
               <td class="py-2.5 px-2.5 font-mono-num text-[11px] text-slate-500 whitespace-nowrap">${escapeHtml(it.lastCalled || '')}</td>
               <td class="py-2.5 px-3 text-right whitespace-nowrap">
-                <div class="inline-flex items-center gap-1.5">
-                  <a href="${waHref}" target="_blank" rel="noopener noreferrer" data-wa-open="${escapeHtml(it.mobile)}" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition">
-                    <i data-lucide="message-circle" class="w-3 h-3"></i> Send WhatsApp
+                <div class="inline-flex items-center gap-2">
+                  <a href="${waHref}" target="_blank" rel="noopener noreferrer" data-wa-open="${escapeHtml(it.mobile)}" title="Open in WhatsApp" aria-label="Open in WhatsApp" class="inline-flex items-center justify-center w-8 h-8 rounded-full hover:scale-110 transition shadow-sm overflow-hidden bg-emerald-700">
+                    <img src="${WA_ICON_URI}" alt="WhatsApp" class="w-8 h-8 object-cover" />
                   </a>
-                  <button type="button" data-cb-toggle="${escapeHtml(it.mobile)}" data-cb-next="${it.waSent ? 'PENDING' : 'SENT'}" class="px-2.5 py-1.5 rounded-lg border text-[11px] font-bold transition ${
-                    it.waSent
-                      ? 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
-                      : 'border-[#0D2B42]/20 bg-[#0D2B42]/5 text-[#0D2B42] hover:bg-[#0D2B42]/10'
-                  }">
-                    ${it.waSent ? 'Undo' : 'Mark Sent'}
+                  ${st === 'PENDING' ? `
+                  <button type="button" data-cb-toggle="${escapeHtml(it.mobile)}" data-cb-next="SENT" title="Mark Message Sent" aria-label="Mark Message Sent" class="inline-flex items-center justify-center w-8 h-8 rounded-full hover:scale-110 transition bg-transparent">
+                    <img src="${TICK_ICON_URI}" alt="Sent" class="w-8 h-8 object-contain" />
                   </button>
+                  <button type="button" data-cb-toggle="${escapeHtml(it.mobile)}" data-cb-next="NOT_WA" title="Not on WhatsApp / Couldn't send" aria-label="Not on WhatsApp" class="inline-flex items-center justify-center w-8 h-8 rounded-full hover:scale-110 transition bg-transparent">
+                    <img src="${X_ICON_URI}" alt="Not on WhatsApp" class="w-8 h-8 object-contain" />
+                  </button>
+                  ` : `
+                  <button type="button" data-cb-toggle="${escapeHtml(it.mobile)}" data-cb-next="PENDING" title="Move back to Pending" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 text-[11px] font-bold transition">
+                    Undo
+                  </button>
+                  `}
                 </div>
               </td>
             </tr>`;
@@ -2420,7 +2436,7 @@
 
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="inline-flex items-center gap-1 rounded-xl bg-slate-100 p-1">
-                ${[['pending', `Pending (${cbPending})`], ['sent', `Sent (${cbSummary.sentCount || 0})`], ['all', `All (${cbSummary.totalCount || 0})`]].map(([k, lbl]) => `
+                ${[['pending', `Pending (${cbPending})`], ['sent', `Sent (${cbSummary.sentCount || 0})`], ['notwa', `No WA (${cbSummary.notWaCount || 0})`], ['all', `All (${cbSummary.totalCount || 0})`]].map(([k, lbl]) => `
                   <button type="button" data-cb-filter="${k}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${cbFilter === k ? 'bg-white text-[#0D2B42] shadow-sm' : 'text-slate-600 hover:text-slate-900'}">${lbl}</button>
                 `).join('')}
               </div>
@@ -2548,11 +2564,11 @@
                 if (state.liveAdminSummary && res.callBackSummary) {
                   state.liveAdminSummary.callBackSummary = res.callBackSummary;
                 }
-                if (next === 'SENT' && state.adminCbLastOpened === mob) {
+                if ((next === 'SENT' || next === 'NOT_WA') && state.adminCbLastOpened === mob) {
                   state.adminCbLastOpened = '';
                   try { localStorage.removeItem('bsnl_cb_last_opened'); } catch (e) {}
                 }
-                showToast(next === 'SENT' ? 'Marked WhatsApp Sent.' : 'Moved back to Pending.');
+                showToast(next === 'SENT' ? 'Marked WhatsApp Sent.' : (next === 'NOT_WA' ? 'Marked Not on WhatsApp.' : 'Moved back to Pending.'));
                 renderAdminModal();
               } else {
                 btn.disabled = false;
@@ -2567,7 +2583,7 @@
         });
       });
       document.getElementById('exportCbVcfBtn')?.addEventListener('click', () => {
-        const pending = cbItems.filter((it) => !it.waSent);
+        const pending = cbItems.filter((it) => (it.waStatus || (it.waSent ? 'SENT' : 'PENDING')) === 'PENDING');
         if (!pending.length) { showToast('No pending Call Back Later numbers to export.'); return; }
         const vcf = pending.map((it) => [
           'BEGIN:VCARD',
