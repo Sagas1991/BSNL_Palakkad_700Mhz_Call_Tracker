@@ -2012,6 +2012,9 @@
       const cbSummary = (summary && summary.callBackSummary) ? summary.callBackSummary : { pendingCount: 0, sentCount: 0, totalCount: 0, items: [] };
       const cbItems = cbSummary.items || [];
       const cbPending = cbSummary.pendingCount || 0;
+      if (state.adminCbLastOpened === undefined) {
+        try { state.adminCbLastOpened = localStorage.getItem('bsnl_cb_last_opened') || ''; } catch (e) { state.adminCbLastOpened = ''; }
+      }
       const cbFilter = state.adminCbFilter || 'pending';
       const defaultWaMsg = `Hello! Following up on our call from BSNL Palakkad BA regarding your 4G setting upgrade.\n\nTo switch to 4G in 30 seconds:\nSettings → Mobile Networks → Preferred Network Type → LTE / 4G (then restart phone once).\n\nനമസ്കാരം! BSNL പാലക്കാട് ഓഫീസിൽ നിന്നുള്ള കോളിന്റെ തുടർച്ചയായി: 4G സെറ്റിംഗ്സ് മാറ്റാൻ Settings → Mobile Networks → Preferred Network → 4G / LTE തിരഞ്ഞെടുത്ത് ഫോൺ ഒന്ന് റീസ്റ്റാർട്ട് ചെയ്യുക.`;
       if (state.adminWaTemplate === undefined) state.adminWaTemplate = defaultWaMsg;
@@ -2372,9 +2375,16 @@
         const cbRows = filteredCb.map((it) => {
           const waText = encodeURIComponent(state.adminWaTemplate || '');
           const waHref = `https://wa.me/91${it.mobile}?text=${waText}`;
+          const isActiveWa = !it.waSent && state.adminCbLastOpened === it.mobile;
+          const rowCls = isActiveWa
+            ? 'bg-amber-100/80 ring-1 ring-inset ring-amber-400 transition'
+            : 'bg-white hover:bg-slate-50/80 transition';
+          const activeBadge = isActiveWa
+            ? '<span class="ml-1.5 inline-block px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wide bg-amber-500 text-white">Opened</span>'
+            : '';
           return `
-            <tr class="bg-white hover:bg-slate-50/80 transition">
-              <td class="py-2.5 px-3 font-mono-num text-xs font-bold text-slate-900 whitespace-nowrap">${escapeHtml(it.mobile)}</td>
+            <tr data-cb-row="${escapeHtml(it.mobile)}" class="${rowCls}">
+              <td class="py-2.5 px-3 font-mono-num text-xs font-bold text-slate-900 whitespace-nowrap">${escapeHtml(it.mobile)}${activeBadge}</td>
               <td class="py-2.5 px-2.5 whitespace-nowrap">
                 <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">${escapeHtml(it.category || '—')}</span>
               </td>
@@ -2500,6 +2510,23 @@
           a.setAttribute('href', `https://wa.me/91${m}?text=${enc}`);
         });
       });
+      body.querySelectorAll('a[data-wa-open]').forEach((a) => {
+        a.addEventListener('click', () => {
+          state.adminCbLastOpened = a.getAttribute('data-wa-open');
+          try { localStorage.setItem('bsnl_cb_last_opened', state.adminCbLastOpened || ''); } catch (e) {}
+          body.querySelectorAll('tr[data-cb-row]').forEach((tr) => {
+            const m = tr.getAttribute('data-cb-row');
+            const td = tr.querySelector('td');
+            tr.querySelectorAll('span.bg-amber-500').forEach((s) => s.remove());
+            if (m === state.adminCbLastOpened) {
+              tr.className = 'bg-amber-100/80 ring-1 ring-inset ring-amber-400 transition';
+              if (td) td.insertAdjacentHTML('beforeend', '<span class="ml-1.5 inline-block px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wide bg-amber-500 text-white">Opened</span>');
+            } else {
+              tr.className = 'bg-white hover:bg-slate-50/80 transition';
+            }
+          });
+        });
+      });
       body.querySelectorAll('[data-cb-filter]').forEach((btn) => {
         btn.addEventListener('click', () => {
           state.adminCbFilter = btn.getAttribute('data-cb-filter');
@@ -2520,6 +2547,10 @@
               if (res && res.ok) {
                 if (state.liveAdminSummary && res.callBackSummary) {
                   state.liveAdminSummary.callBackSummary = res.callBackSummary;
+                }
+                if (next === 'SENT' && state.adminCbLastOpened === mob) {
+                  state.adminCbLastOpened = '';
+                  try { localStorage.removeItem('bsnl_cb_last_opened'); } catch (e) {}
                 }
                 showToast(next === 'SENT' ? 'Marked WhatsApp Sent.' : 'Moved back to Pending.');
                 renderAdminModal();
