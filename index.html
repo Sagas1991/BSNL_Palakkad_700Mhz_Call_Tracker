@@ -851,6 +851,9 @@
         getManagerSummary(adminId, adminPin) {
           callGasApi('getManagerSummary', { adminId, adminPin }).then(onSuccess).catch(onFailure);
         },
+        markCallBackWaSent(adminId, adminPin, mobileRaw, status) {
+          callGasApi('markCallBackWaSent', { adminId, adminPin, mobileRaw, status }).then(onSuccess).catch(onFailure);
+        },
       };
       return runner;
     }
@@ -964,7 +967,7 @@
       weekLabel: '18 Dec – 24 Dec 2026',
       lastDbSync: 'Preview Mode',
       incentiveTarget: 300,
-      dailyCallTarget: 300,
+      dailyCallTarget: 200,
       totalCalled: 214,
       verifiedDone: 138,
       notYetDone: 52,
@@ -1751,7 +1754,7 @@
           </div>
           <div class="mt-2 flex items-center justify-between text-[11px] font-mono-num text-sky-100/85">
             <span>${pctOfTarget}% of minimum target</span>
-            <span>Today's Calls Logged: ${state.totalCallsToday} / ${r.dailyCallTarget || 300}</span>
+            <span>Today's Calls Logged: ${state.totalCallsToday} / ${r.dailyCallTarget || 200}</span>
           </div>
         </div>
 
@@ -1931,7 +1934,7 @@
       backdrop.classList.remove('flex');
     }
 
-function renderAdminModal() {
+    function renderAdminModal() {
       const body = document.getElementById('adminContent');
       if (state.adminLoading) {
         body.innerHTML = `
@@ -2006,6 +2009,12 @@ function renderAdminModal() {
       };
       const covItems = (summary && summary.coverageSummary && summary.coverageSummary.items) ? summary.coverageSummary.items : [];
       const covOpen = (summary && summary.coverageSummary) ? summary.coverageSummary.openCount : 0;
+      const cbSummary = (summary && summary.callBackSummary) ? summary.callBackSummary : { pendingCount: 0, sentCount: 0, totalCount: 0, items: [] };
+      const cbItems = cbSummary.items || [];
+      const cbPending = cbSummary.pendingCount || 0;
+      const cbFilter = state.adminCbFilter || 'pending';
+      const defaultWaMsg = `Hello! Following up on our call from BSNL Palakkad BA regarding your 4G setting upgrade.\n\nTo switch to 4G in 30 seconds:\nSettings → Mobile Networks → Preferred Network Type → LTE / 4G (then restart phone once).\n\nനമസ്കാരം! BSNL പാലക്കാട് ഓഫീസിൽ നിന്നുള്ള കോളിന്റെ തുടർച്ചയായി: 4G സെറ്റിംഗ്സ് മാറ്റാൻ Settings → Mobile Networks → Preferred Network → 4G / LTE തിരഞ്ഞെടുത്ത് ഫോൺ ഒന്ന് റീസ്റ്റാർട്ട് ചെയ്യുക.`;
+      if (state.adminWaTemplate === undefined) state.adminWaTemplate = defaultWaMsg;
       const categories = (summary && summary.categories) ? summary.categories : [];
       const days = (summary && summary.days) ? summary.days : [];
       const activeDbCount = summary ? (summary.activeDbCount || 0) : 16998;
@@ -2318,7 +2327,7 @@ function renderAdminModal() {
             </div>
           </div>
         `;
-      } else {
+      } else if (tab === 'coverage') {
         panelHtml = `
           <div class="rounded-xl border border-orange-200 overflow-hidden bg-white">
             <div class="px-3 py-2 bg-orange-50/80 border-b border-orange-200 flex items-center justify-between">
@@ -2354,6 +2363,81 @@ function renderAdminModal() {
             </div>
           </div>
         `;
+      } else if (tab === 'callback') {
+        const filteredCb = cbItems.filter((it) => {
+          if (cbFilter === 'pending') return !it.waSent;
+          if (cbFilter === 'sent') return it.waSent;
+          return true;
+        });
+        const cbRows = filteredCb.map((it) => {
+          const waText = encodeURIComponent(state.adminWaTemplate || '');
+          const waHref = `https://wa.me/91${it.mobile}?text=${waText}`;
+          return `
+            <tr class="bg-white hover:bg-slate-50/80 transition">
+              <td class="py-2.5 px-3 font-mono-num text-xs font-bold text-slate-900 whitespace-nowrap">${escapeHtml(it.mobile)}</td>
+              <td class="py-2.5 px-2.5 whitespace-nowrap">
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">${escapeHtml(it.category || '—')}</span>
+              </td>
+              <td class="py-2.5 px-2.5 text-xs text-slate-700 whitespace-nowrap">${escapeHtml(it.officerName || it.officerId)}</td>
+              <td class="py-2.5 px-2.5 text-xs text-slate-600 max-w-[180px] truncate" title="${escapeHtml(it.note || '')}">${escapeHtml(it.note || '—')}</td>
+              <td class="py-2.5 px-2.5 font-mono-num text-[11px] text-slate-500 whitespace-nowrap">${escapeHtml(it.lastCalled || '')}</td>
+              <td class="py-2.5 px-3 text-right whitespace-nowrap">
+                <div class="inline-flex items-center gap-1.5">
+                  <a href="${waHref}" target="_blank" rel="noopener noreferrer" data-wa-open="${escapeHtml(it.mobile)}" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition">
+                    <i data-lucide="message-circle" class="w-3 h-3"></i> Send WhatsApp
+                  </a>
+                  <button type="button" data-cb-toggle="${escapeHtml(it.mobile)}" data-cb-next="${it.waSent ? 'PENDING' : 'SENT'}" class="px-2.5 py-1.5 rounded-lg border text-[11px] font-bold transition ${
+                    it.waSent
+                      ? 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+                      : 'border-[#0D2B42]/20 bg-[#0D2B42]/5 text-[#0D2B42] hover:bg-[#0D2B42]/10'
+                  }">
+                    ${it.waSent ? 'Undo' : 'Mark Sent'}
+                  </button>
+                </div>
+              </td>
+            </tr>`;
+        }).join('');
+
+        panelHtml = `
+          <div class="space-y-4">
+            <div class="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-3.5">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <div class="text-xs font-bold text-[#0D2B42]">WhatsApp Follow-Up Message (Call Back Later Only)</div>
+                <div class="text-[11px] font-semibold text-emerald-800">Opens WhatsApp Web — click Send manually (pace 20–30/hr)</div>
+              </div>
+              <textarea id="adminWaTemplateInput" rows="4" class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500">${escapeHtml(state.adminWaTemplate || '')}</textarea>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="inline-flex items-center gap-1 rounded-xl bg-slate-100 p-1">
+                ${[['pending', `Pending (${cbPending})`], ['sent', `Sent (${cbSummary.sentCount || 0})`], ['all', `All (${cbSummary.totalCount || 0})`]].map(([k, lbl]) => `
+                  <button type="button" data-cb-filter="${k}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${cbFilter === k ? 'bg-white text-[#0D2B42] shadow-sm' : 'text-slate-600 hover:text-slate-900'}">${lbl}</button>
+                `).join('')}
+              </div>
+              <button type="button" id="exportCbVcfBtn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 transition">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i> Export Pending .vcf
+              </button>
+            </div>
+
+            <div class="overflow-x-auto rounded-2xl border border-slate-200">
+              <table class="w-full text-left border-collapse">
+                <thead class="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
+                  <tr>
+                    <th class="py-2 px-3">Mobile</th>
+                    <th class="py-2 px-2.5">Category</th>
+                    <th class="py-2 px-2.5">Officer</th>
+                    <th class="py-2 px-2.5">Note</th>
+                    <th class="py-2 px-2.5">Called At</th>
+                    <th class="py-2 px-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${cbRows || `<tr><td colspan="6" class="py-8 text-center text-xs text-slate-500">No ${cbFilter === 'all' ? '' : cbFilter + ' '}Call Back Later numbers right now.</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
       }
 
       body.innerHTML = `
@@ -2363,6 +2447,7 @@ function renderAdminModal() {
             ${tabBtn('cumulative', 'Cumulative', 'layers', teamCum.total)}
             ${tabBtn('verified', 'Verified DB', 'check-circle-2', vt.positiveConverted)}
             ${tabBtn('coverage', 'Coverage', 'radio-tower', covOpen)}
+            ${tabBtn('callback', 'Call Back', 'message-circle', cbPending)}
           </div>
           <div class="flex items-center gap-2">
             <button id="refreshAdminBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 transition">
@@ -2407,6 +2492,70 @@ function renderAdminModal() {
           })
           .getManagerSummary(state.adminId || 'ADMIN', state.adminPin);
       });
+      document.getElementById('adminWaTemplateInput')?.addEventListener('input', (e) => {
+        state.adminWaTemplate = e.target.value;
+        const enc = encodeURIComponent(state.adminWaTemplate || '');
+        body.querySelectorAll('a[data-wa-open]').forEach((a) => {
+          const m = a.getAttribute('data-wa-open');
+          a.setAttribute('href', `https://wa.me/91${m}?text=${enc}`);
+        });
+      });
+      body.querySelectorAll('[data-cb-filter]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.adminCbFilter = btn.getAttribute('data-cb-filter');
+          renderAdminModal();
+        });
+      });
+      body.querySelectorAll('[data-cb-toggle]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const mob = btn.getAttribute('data-cb-toggle');
+          const next = btn.getAttribute('data-cb-next');
+          if (!IS_GAS) {
+            showToast('Preview mode: marked ' + mob + ' as ' + next);
+            return;
+          }
+          btn.disabled = true;
+          google.script.run
+            .withSuccessHandler((res) => {
+              if (res && res.ok) {
+                if (state.liveAdminSummary && res.callBackSummary) {
+                  state.liveAdminSummary.callBackSummary = res.callBackSummary;
+                }
+                showToast(next === 'SENT' ? 'Marked WhatsApp Sent.' : 'Moved back to Pending.');
+                renderAdminModal();
+              } else {
+                btn.disabled = false;
+                showToast((res && res.error) ? res.error : 'Could not update status.');
+              }
+            })
+            .withFailureHandler(() => {
+              btn.disabled = false;
+              showToast('Update failed. Check connection.');
+            })
+            .markCallBackWaSent(state.adminId || 'ADMIN', state.adminPin, mob, next);
+        });
+      });
+      document.getElementById('exportCbVcfBtn')?.addEventListener('click', () => {
+        const pending = cbItems.filter((it) => !it.waSent);
+        if (!pending.length) { showToast('No pending Call Back Later numbers to export.'); return; }
+        const vcf = pending.map((it) => [
+          'BEGIN:VCARD',
+          'VERSION:3.0',
+          `FN:BSNL 4G CB ${it.mobile}`,
+          `TEL;TYPE=CELL:+91${it.mobile}`,
+          'END:VCARD',
+        ].join('\n')).join('\n');
+        const blob = new Blob([vcf], { type: 'text/vcard;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `BSNL_CallBack_Later_${new Date().toISOString().slice(0,10)}.vcf`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast(`Exported ${pending.length} contacts (.vcf).`);
+      });
       document.getElementById('lockAdminBtn').addEventListener('click', () => {
         state.adminUnlocked = false;
         state.adminPin = '';
@@ -2414,12 +2563,14 @@ function renderAdminModal() {
         renderAdminModal();
       });
     }
+
     function tryUnlockAdmin() {
       const val = (document.getElementById('adminPinGateInput')?.value || '').trim();
       const err = document.getElementById('adminPinError');
       if (IS_GAS) {
         const btn = document.getElementById('unlockAdminBtn');
         if (btn) btn.disabled = true;
+        if (err) err.classList.add('hidden');
         google.script.run
           .withSuccessHandler((res) => {
             if (btn) btn.disabled = false;
@@ -2428,15 +2579,19 @@ function renderAdminModal() {
               state.adminPin = val;
               state.liveAdminSummary = res;
               renderAdminModal();
-            } else {
-              err?.classList.remove('hidden');
+            } else if (err) {
+              err.textContent = (res && res.error) ? res.error : 'Incorrect Manager PIN.';
+              err.classList.remove('hidden');
             }
           })
-          .withFailureHandler(() => {
+          .withFailureHandler((e) => {
             if (btn) btn.disabled = false;
-            err?.classList.remove('hidden');
+            if (err) {
+              err.textContent = 'Connection error: ' + ((e && e.message) ? e.message : String(e));
+              err.classList.remove('hidden');
+            }
           })
-          .getManagerSummary('ADMIN', val);
+          .getManagerSummary(state.adminId || 'ADMIN', val);
         return;
       }
       if (val === PREVIEW_ADMIN.pin) {
@@ -2662,7 +2817,7 @@ function renderAdminModal() {
                 return;
               }
               err.classList.add('hidden');
-if (res.role === 'admin') {
+              if (res.role === 'admin') {
                 closeOfficerModal();
                 state.adminId = res.officerId;
                 state.adminPin = pinVal;
@@ -2756,7 +2911,7 @@ if (res.role === 'admin') {
         }
         const keyLower = e.key.toLowerCase();
         if (keyLower === 'r') { e.preventDefault(); openReportModal(); return; }
-        //if (keyLower === 'g') { e.preventDefault(); openGuidelinesModal(); return; }
+        // Guidelines shortcut disabled
         if (keyLower === 'm') { e.preventDefault(); openDrawer(); return; }
         if (keyLower === 'z') { e.preventDefault(); undoLastAction(); return; }
 
